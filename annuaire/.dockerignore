@@ -1,9 +1,6 @@
 .git
 .github
 .gradle
-gradle
-gradlew
-gradlew.bat
 build/
 out/
 *.iml
