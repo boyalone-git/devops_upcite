@@ -1,6 +1,11 @@
-build
-.gradle
 .git
-.idea
+.github
+.gradle
+gradle
+gradlew
+gradlew.bat
+build/
+out/
 *.iml
-.env
+.idea/
+.DS_Store

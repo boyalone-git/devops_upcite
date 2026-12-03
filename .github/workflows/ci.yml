@@ -1,0 +1,48 @@
+name: CI - Solidarite Arrivants
+
+on:
+  push:
+    branches: ["main", "develop", "feature/**"]
+  pull_request:
+    branches: ["main", "develop"]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "gradle"
+
+      - name: Run tests for annuaire
+        run: |
+          if [ -f "annuaire/gradlew" ]; then
+            chmod +x annuaire/gradlew
+            (cd annuaire && ./gradlew test)
+          else
+            gradle -p annuaire test
+          fi
+
+      - name: Run tests for benevoles
+        run: |
+          if [ -f "benevoles/gradlew" ]; then
+            chmod +x benevoles/gradlew
+            (cd benevoles && ./gradlew test)
+          else
+            gradle -p benevoles test
+          fi
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker images (dry check)
+        run: |
+          docker build -t quelebara/service-annuaire:ci ./annuaire
+          docker build -t quelebara/service-benevoles:ci ./benevoles
