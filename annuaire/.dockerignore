@@ -1,6 +1,8 @@
-build
-.gradle
 .git
-.idea
+.github
+.gradle
+build/
+out/
 *.iml
-.env
+.idea/
+.DS_Store
