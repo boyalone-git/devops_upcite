@@ -1,3 +1,7 @@
+# Isolation réseau (appliquée seulement si le cluster utilise un CNI
+# compatible, par exemple : minikube start --cni=calico).
+
+# PostgreSQL n'accepte que les connexions venant de service-benevoles.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -16,3 +20,26 @@ spec:
       ports:
         - protocol: TCP
           port: 5432
+---
+# Redis n'accepte que l'émetteur (benevoles) et le récepteur (notifications).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-isolation
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: service-benevoles
+        - podSelector:
+            matchLabels:
+              app: service-notifications
+      ports:
+        - protocol: TCP
+          port: 6379

@@ -2,6 +2,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: service-annuaire
+  labels:
+    app: service-annuaire
 spec:
   replicas: 1
   selector:
@@ -19,6 +21,21 @@ spec:
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
+          env:
+            # Adresse du service benevoles, résolue par le DNS interne de Kubernetes
+            - name: BENEVOLES_SERVICE_URL
+              value: http://service-benevoles:8081
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
 ---
 apiVersion: v1
 kind: Service

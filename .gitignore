@@ -1,0 +1,19 @@
+# Builds Gradle / Java
+**/.gradle/
+**/build/
+**/bin/
+**/out/
+*.class
+
+# Archives et fichiers système
+*.zip
+.DS_Store
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Secrets locaux (ne jamais commiter de clés privées)
+*.key
+*.pem

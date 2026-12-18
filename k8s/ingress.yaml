@@ -1,3 +1,7 @@
+# Gateway unique du projet (Ingress NGINX, HTTPS).
+# /api/benevoles      -> service-benevoles:8081
+# /api/notifications  -> service-notifications:8082
+# /                   -> service-annuaire:8080 (front-office + /api/associations)
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -21,6 +25,13 @@ spec:
                 name: service-benevoles
                 port:
                   number: 8081
+          - path: /api/notifications
+            pathType: Prefix
+            backend:
+              service:
+                name: service-notifications
+                port:
+                  number: 8082
           - path: /
             pathType: Prefix
             backend:
