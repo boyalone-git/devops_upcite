@@ -2,6 +2,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: service-benevoles
+  labels:
+    app: service-benevoles
 spec:
   replicas: 1
   selector:
@@ -25,11 +27,33 @@ spec:
             - name: SPRING_DATASOURCE_URL
               value: jdbc:postgresql://db-benevoles:5432/benevoles_db
             - name: SPRING_DATASOURCE_USERNAME
-              value: user_dev
+              valueFrom:
+                secretKeyRef:
+                  name: db-benevoles-credentials
+                  key: POSTGRES_USER
             - name: SPRING_DATASOURCE_PASSWORD
-              value: password_dev
+              valueFrom:
+                secretKeyRef:
+                  name: db-benevoles-credentials
+                  key: POSTGRES_PASSWORD
             - name: SPRING_JPA_HIBERNATE_DDL_AUTO
               value: update
+            # Bus d'événements Redis (Service Kubernetes "redis")
+            - name: SPRING_DATA_REDIS_HOST
+              value: redis
+            - name: SPRING_DATA_REDIS_PORT
+              value: "6379"
+          readinessProbe:
+            tcpSocket:
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
 ---
 apiVersion: v1
 kind: Service

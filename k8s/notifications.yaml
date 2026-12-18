@@ -1,0 +1,52 @@
+# Troisième service : consomme les événements publiés par service-benevoles
+# dans la file Redis et les expose sur GET /api/notifications.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: service-notifications
+  labels:
+    app: service-notifications
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: service-notifications
+  template:
+    metadata:
+      labels:
+        app: service-notifications
+    spec:
+      serviceAccountName: solidarite-sa
+      containers:
+        - name: notifications
+          image: quelebara/service-notifications:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8082
+          env:
+            - name: SPRING_DATA_REDIS_HOST
+              value: redis
+            - name: SPRING_DATA_REDIS_PORT
+              value: "6379"
+          readinessProbe:
+            tcpSocket:
+              port: 8082
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-notifications
+spec:
+  selector:
+    app: service-notifications
+  ports:
+    - port: 8082
+      targetPort: 8082

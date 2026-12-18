@@ -13,6 +13,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: db-benevoles
+  labels:
+    app: db-benevoles
 spec:
   replicas: 1
   selector:
@@ -30,13 +32,33 @@ spec:
             - containerPort: 5432
           env:
             - name: POSTGRES_DB
-              value: benevoles_db
+              valueFrom:
+                secretKeyRef:
+                  name: db-benevoles-credentials
+                  key: POSTGRES_DB
             - name: POSTGRES_USER
-              value: user_dev
+              valueFrom:
+                secretKeyRef:
+                  name: db-benevoles-credentials
+                  key: POSTGRES_USER
             - name: POSTGRES_PASSWORD
-              value: password_dev
+              valueFrom:
+                secretKeyRef:
+                  name: db-benevoles-credentials
+                  key: POSTGRES_PASSWORD
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
           volumeMounts:
             - name: postgres-storage
               mountPath: /var/lib/postgresql/data

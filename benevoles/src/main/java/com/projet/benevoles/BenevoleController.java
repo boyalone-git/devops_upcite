@@ -1,6 +1,7 @@
 package com.projet.benevoles;
 
 import jakarta.validation.Valid;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -26,8 +27,16 @@ public class BenevoleController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Benevole ajouterBenevole(@Valid @RequestBody Benevole benevole) {
+        // 1. Persistance dans PostgreSQL
         Benevole saved = repository.save(benevole);
-        eventPublisher.publish("BENEVOLE_INSCRIT", Map.of("benevole", saved.toString()));
+
+        // 2. Publication de l'événement BENEVOLE_INSCRIT dans Redis
+        Map<String, String> data = new LinkedHashMap<>();
+        data.put("id", saved.getId());
+        data.put("nom", saved.getNom());
+        data.put("role", saved.getRole());
+        eventPublisher.publish("BENEVOLE_INSCRIT", data);
+
         return saved;
     }
 }
