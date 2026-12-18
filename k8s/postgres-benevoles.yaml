@@ -17,6 +17,9 @@ metadata:
     app: db-benevoles
 spec:
   replicas: 1
+  # Base de données : l'ancien pod doit libérer le volume avant que le nouveau démarre
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: db-benevoles

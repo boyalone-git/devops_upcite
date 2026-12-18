@@ -1,0 +1,10 @@
+# Chiffrement mutuel (mTLS) obligatoire entre tous les pods du namespace.
+# Un client sans proxy Istio (donc sans certificat du maillage) est refusé.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: mtls-strict
+  namespace: default
+spec:
+  mtls:
+    mode: STRICT

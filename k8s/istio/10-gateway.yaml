@@ -1,0 +1,68 @@
+# Gateway unique du projet : Istio IngressGateway (remplace l'Ingress NGINX).
+# - port 80  : redirection automatique vers HTTPS
+# - port 443 : HTTPS, certificat lu dans le Secret "solidarite-tls"
+#              du namespace istio-system
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: solidarite-gateway
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+      tls:
+        httpsRedirect: true
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      hosts:
+        - "*"
+      tls:
+        mode: SIMPLE
+        credentialName: solidarite-tls
+---
+# Routage de la gateway vers les trois microservices.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: solidarite-routes
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - solidarite-gateway
+  http:
+    - name: benevoles
+      match:
+        - uri:
+            prefix: /api/benevoles
+      route:
+        - destination:
+            host: service-benevoles
+            port:
+              number: 8081
+    - name: notifications
+      match:
+        - uri:
+            prefix: /api/notifications
+      route:
+        - destination:
+            host: service-notifications
+            port:
+              number: 8082
+    - name: annuaire
+      match:
+        - uri:
+            prefix: /
+      route:
+        - destination:
+            host: service-annuaire
+            port:
+              number: 8080

@@ -1,5 +1,10 @@
 # Isolation réseau (appliquée seulement si le cluster utilise un CNI
 # compatible, par exemple : minikube start --cni=calico).
+#
+# Compromis sécurité / observabilité : en plus des clients autorisés,
+# Prometheus (namespace istio-system) peut lire UNIQUEMENT les ports de
+# métriques du proxy Istio (15020, 15090). Les ports de données (5432, 6379)
+# restent fermés à tout autre pod.
 
 # PostgreSQL n'accepte que les connexions venant de service-benevoles.
 apiVersion: networking.k8s.io/v1
@@ -20,6 +25,18 @@ spec:
       ports:
         - protocol: TCP
           port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 15020
+        - protocol: TCP
+          port: 15090
 ---
 # Redis n'accepte que l'émetteur (benevoles) et le récepteur (notifications).
 apiVersion: networking.k8s.io/v1
@@ -43,3 +60,15 @@ spec:
       ports:
         - protocol: TCP
           port: 6379
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 15020
+        - protocol: TCP
+          port: 15090

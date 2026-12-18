@@ -7,7 +7,7 @@ conteneurisés avec Docker, publiés sur Docker Hub et déployés sur Kubernetes
 ## Architecture
 
 ```
-                         HTTPS (Ingress NGINX "solidarite-gateway")
+                   HTTPS (Istio IngressGateway "solidarite-gateway")
                                         |
         +-------------------------------+-------------------------------+
         | /                             | /api/benevoles                | /api/notifications
@@ -18,6 +18,9 @@ conteneurisés avec Docker, publiés sur Docker Hub et déployés sur Kubernetes
                                   v              v                          |
                           PostgreSQL :5432    Redis :6379  -- file "events:benevoles" --+
                           (PVC 1 Gi)
+
+  Chaque pod est accompagné d'un proxy Istio (Envoy) : tous les échanges
+  entre pods sont chiffrés en mTLS (mode STRICT).
 ```
 
 | Composant | Rôle | Technologie |
@@ -27,7 +30,8 @@ conteneurisés avec Docker, publiés sur Docker Hub et déployés sur Kubernetes
 | `notifications/` | Consomme les événements Redis et les expose sur `/api/notifications` | Spring Boot 4, Spring Data Redis |
 | `db-benevoles` | Base de données du service benevoles, stockage persistant | PostgreSQL 16 + PersistentVolumeClaim |
 | `redis` | Bus d'événements entre benevoles et notifications | Redis 7 (liste utilisée comme file) |
-| `k8s/` | Déploiement, gateway et sécurité | Deployments, Services, Ingress TLS, Secret, RBAC, NetworkPolicy |
+| `k8s/` | Déploiement et sécurité | Deployments, Services, Secret, RBAC, NetworkPolicy |
+| `k8s/istio/` | Service mesh : gateway HTTPS, routage, chiffrement mTLS | Istio Gateway, VirtualService, PeerAuthentication |
 
 ### Modes de communication
 - **Synchrone (REST)** : `service-annuaire` → `GET http://service-benevoles:8081/api/benevoles`
@@ -58,18 +62,36 @@ Front-office : http://localhost:8080
 ## Déploiement sur Kubernetes (Minikube)
 
 ```bash
+Prérequis : Docker Desktop avec au moins 12 Go de mémoire, et `istioctl`
+(`curl -L https://istio.io/downloadIstio | sh -`, puis ajouter `istio-*/bin` au PATH).
+
+```bash
+# 1. Cluster (Calico est nécessaire pour que les NetworkPolicy soient appliquées)
 minikube start --driver=docker --memory=8192 --cpus=4 --cni=calico
-minikube addons enable ingress
-# Attendre que le contrôleur Ingress soit prêt, sinon la ressource Ingress est refusée
-kubectl wait --namespace ingress-nginx --for=condition=ready pod \
-  --selector=app.kubernetes.io/component=controller --timeout=180s
+
+# 2. Service mesh Istio
+istioctl install --set profile=demo -y
+kubectl apply -f k8s/istio/00-namespace-injection.yaml   # proxy Istio dans chaque pod
+
+# 3. Application (le Secret TLS est créé dans default)
 kubectl apply -f k8s/
-kubectl get pods            # attendre que les 5 pods soient Running 1/1
-kubectl get ingress         # solidarite-gateway doit apparaître
-minikube tunnel             # dans un second terminal, laisser ouvert
+kubectl get pods            # attendre que les 5 pods soient Running 2/2
+
+# 4. Certificat HTTPS copié dans le namespace de la gateway Istio
+kubectl get secret solidarite-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > /tmp/tls.crt
+kubectl get secret solidarite-tls -o jsonpath='{.data.tls\.key}' | base64 -d > /tmp/tls.key
+kubectl create secret tls solidarite-tls -n istio-system --cert=/tmp/tls.crt --key=/tmp/tls.key
+rm /tmp/tls.crt /tmp/tls.key
+
+# 5. Gateway HTTPS + routage, puis chiffrement mTLS STRICT (en dernier)
+kubectl apply -f k8s/istio/10-gateway.yaml
+kubectl apply -f k8s/istio/20-mtls-strict.yaml
+
+# 6. Exposer la gateway sur localhost (second terminal, laisser ouvert)
+minikube tunnel
 ```
 
-L'option `--cni=calico` est nécessaire pour que les NetworkPolicy soient appliquées.
+L'ancien Ingress NGINX, remplacé par la gateway Istio, est conservé dans `k8s/archive/`.
 
 Limite connue : le service notifications garde les événements reçus en mémoire.
 Ils sont perdus si son pod redémarre (les inscriptions restent, elles, en base PostgreSQL).
@@ -89,7 +111,12 @@ curl -k https://localhost/api/notifications
 kubectl logs deploy/service-notifications --tail=20
 
 # 4. Observer le bus Redis en direct (avant l'étape 2, dans un autre terminal)
-kubectl exec -it deploy/redis -- redis-cli MONITOR
+kubectl exec -it deploy/redis -c redis -- redis-cli MONITOR
+
+# 5. Preuve du mTLS STRICT : un pod hors maillage est refusé
+kubectl create namespace hors-mesh
+kubectl run curl-test -n hors-mesh --rm -it --restart=Never --image=curlimages/curl -- \
+  sh -c "curl -s -m 5 http://service-benevoles.default:8081/api/benevoles || echo REFUSE_PAR_MTLS"
 ```
 
 Front-office : https://localhost (certificat auto-signé, à accepter dans le navigateur).
@@ -104,7 +131,9 @@ Front-office : https://localhost (certificat auto-signé, à accepter dans le na
 | GET | `/api/notifications` | notifications (événements reçus) |
 
 ## Sécurité
-- **HTTPS** sur l'Ingress (`k8s/tls-secret.yaml`, certificat auto-signé pour `localhost`).
+- **HTTPS** sur la gateway Istio (certificat auto-signé pour `localhost`, `k8s/tls-secret.yaml`).
+- **mTLS STRICT** (Istio) : tous les échanges entre pods sont chiffrés et authentifiés.
+  Un client hors du maillage est refusé (`k8s/istio/20-mtls-strict.yaml`).
 - **Secret** Kubernetes pour les identifiants PostgreSQL (`k8s/db-secret.yaml`).
 - **RBAC** : ServiceAccount `solidarite-sa` limité à la lecture (`k8s/rbac.yaml`).
 - **NetworkPolicy** : PostgreSQL n'accepte que `service-benevoles`, Redis n'accepte que

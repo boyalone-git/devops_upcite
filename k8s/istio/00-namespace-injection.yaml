@@ -1,0 +1,8 @@
+# Active l'injection automatique du proxy Envoy (sidecar Istio) dans
+# tous les pods du namespace "default" où tourne l'application.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    istio-injection: enabled
