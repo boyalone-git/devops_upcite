@@ -60,12 +60,19 @@ Front-office : http://localhost:8080
 ```bash
 minikube start --driver=docker --memory=8192 --cpus=4 --cni=calico
 minikube addons enable ingress
+# Attendre que le contrôleur Ingress soit prêt, sinon la ressource Ingress est refusée
+kubectl wait --namespace ingress-nginx --for=condition=ready pod \
+  --selector=app.kubernetes.io/component=controller --timeout=180s
 kubectl apply -f k8s/
-kubectl get pods            # attendre que tous les pods soient Running 1/1
+kubectl get pods            # attendre que les 5 pods soient Running 1/1
+kubectl get ingress         # solidarite-gateway doit apparaître
 minikube tunnel             # dans un second terminal, laisser ouvert
 ```
 
 L'option `--cni=calico` est nécessaire pour que les NetworkPolicy soient appliquées.
+
+Limite connue : le service notifications garde les événements reçus en mémoire.
+Ils sont perdus si son pod redémarre (les inscriptions restent, elles, en base PostgreSQL).
 
 ## Démonstration
 
